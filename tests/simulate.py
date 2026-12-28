@@ -53,7 +53,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
             elif n == "downloadurl":
                 if net is None: raise ConnectionError(log)
                 r = [ver if "version.json" in p["WFURL"] else net]; log.append("version" if "version.json" in p["WFURL"] else "download")
-            elif n == "file.createfolder": r = []
+            elif n == "file.createfolder": r = []; log.append("mkdir")
             elif n == "documentpicker.save": files[p["WFFileDestinationPath"]] = s(p["WFInput"]); r = []; log.append("save")
             elif n == "setvariable": V[p["WFVariableName"]] = list(lst(p["WFInput"])); r = []
             elif n == "appendvariable": V.setdefault(p["WFVariableName"], []); V[p["WFVariableName"]] = V[p["WFVariableName"]] + list(lst(p["WFInput"])); r = []
@@ -81,15 +81,11 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
         return last
     block(0, len(ACTS), 0)
     return log, steps[0]
-from patch import P, EXTRA_PW
 S = json.loads(RAW)
-for x in S:
-    if x["name"] in P: x["lat"], x["lng"] = P[x["name"]][:2]
-    if x["name"] in EXTRA_PW: x["passwords"] = EXTRA_PW[x["name"]]
 S = [x for x in S if x["lat"] > 20 and x["passwords"]]; print(len(S), "stores")
 dist = lambda x, a, b: math.hypot((x["lat"] - a) * 110800, (x["lng"] - b) * 101300)
 files = {}
-log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, str) else l[0] for l in log]); print("\n".join(log[2][1])); print(log[3:])
+log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, str) else l[0] for l in log]); print("\n".join(log[3][1])); print(log[4:])
 print("second:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files)[0]])
 print("next week:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files, "202653")[0]])
 try: run("25.033", "121.5654", files, "202702", None)
@@ -113,11 +109,9 @@ for a, b in (("24.99692", "121.31834"), ("25.0418", "121.5436"), ("22.7583", "12
 from collections import Counter
 print("same spot:", [k for k, v in Counter((x["lat"], x["lng"]) for x in S).items() if v > 1])
 
-D = json.loads(RAW)   # 來源補上座標後不應重複
-for x in D:
-    if x["name"] == "桃園青溪門市": x["lat"], x["lng"] = 24.99692, 121.31834
-log, _ = run("24.99692", "121.31834", {}, net=json.dumps(D, ensure_ascii=False, indent=1)); print("upstream fixed:", log[2][1])
-
+old = {"LouisaWiFi/stores.txt": "updated 202652\n" + RAW}
+up = [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", old)[0]]; print("upgrade from 1.0:", up)
+assert up[:3] == ["download", "save", "list"] and old["LouisaWiFi/stores.txt"].startswith("data2 ")
 chk = [run(repr(x["lat"]), repr(x["lng"]), dict(files))[0] for x in S[::6]]
 assert all(r[0] == "0" for l in chk for r in l[0][1]) and all(l[1][1][0] == "0" for l in chk); print("leading 0 in", len(chk), "runs; sample", chk[0][2])
 

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "build": 1,
-  "url": "https://github.com/hoyangtsai/louisa-wifi-shortcut",
-  "notes": "第一個版本：最近 3 家門市、點一下複製密碼、每週更新資料並檢查新版。"
+  "version": "1.1.0",
+  "build": 2,
+  "url": "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/Louisa-WiFi.shortcut",
+  "notes": "門市資料改由這個專案每週整理，修正門市不必再重裝捷徑。"
 }

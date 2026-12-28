@@ -1,3 +1,4 @@
 __pycache__/
-*-signed.shortcut
+dist/
+release/
 .DS_Store

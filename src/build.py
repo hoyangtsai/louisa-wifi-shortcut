@@ -1,16 +1,12 @@
 """產生未簽署的捷徑檔 Louisa-WiFi.shortcut（只用捷徑內建動作，不執行 JavaScript）。"""
 import plistlib, uuid, os, json
-from patch import P, EXTRA_PW
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = json.load(open(H + "/version.json"))
-VER_URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/version.json"
+VER_URL = "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/version.json"
 OBJ, NL = "\ufffc", "\n"
-URL = "https://raw.githubusercontent.com/madeyexz/louisa-wifi/main/data/stores.json"
+URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/data/stores.json"
 FILE = "LouisaWiFi/stores.txt"
 A = []
-SRC = {s["name"]: s for s in json.load(open(H + "/data/stores.json"))}
-FIX = NL.join("+%s;%s;%s; %s" % (la, lo, n, " ".join(SRC[n]["passwords"])) for n, (la, lo, _) in P.items())
-FIX += NL + NL.join("+%s;%s;%s; %s" % (SRC[n]["lat"], SRC[n]["lng"], n, " ".join(p)) for n, p in EXTRA_PW.items())
 
 def act(name, out="", **p):
     u = str(uuid.uuid4()).upper()
@@ -51,8 +47,9 @@ def alert(title, *msg): act("alert", WFAlertActionTitle=title, WFAlertActionMess
 def fetch(first):
     raw = act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=URL, WFHTTPMethod="GET")))
     with If(raw, 99, WFConditionalActionString='"passwords"') as c:
-        new = text("updated ", WEEK, NL, raw)
-        if first: act("file.createfolder", WFFilePath="LouisaWiFi")
+        new = text("data2 ", WEEK, NL, raw)
+        if first:
+            with If(local, 101): act("file.createfolder", WFFilePath="LouisaWiFi")
         act("documentpicker.save", "Saved File", WFInput=att(new), WFAskWhereToSave=False, WFFileDestinationPath=FILE, WFSaveFileOverwrite=True)
         if first:
             setv("門市檔案", new)
@@ -65,7 +62,7 @@ note("1. 讀本地資料；沒有就下載")
 f = act("documentpicker.open", "File", WFGetFilePath=FILE, WFFileErrorIfNotFound=False, WFShowFilePicker=False)
 local = act("detect.text", "Text", WFInput=att(f))
 setv("門市檔案", local)
-with If(local, 99, WFConditionalActionString='"passwords"') as c:
+with If(local, 99, WFConditionalActionString="data2 ") as c:   # 舊版檔案沒有 data2，會重新下載
     c.other()
     fetch(True)
 
@@ -73,12 +70,7 @@ note("2. 整理成一行一家：緯度;經度;店名;密碼")
 r = repl(var("門市檔案"), r'[\[\s]*\{\s*"name"\s*:\s*"([^"]*)"[^{}]*?"lat"\s*:\s*([0-9.]+),\s*"lng"\s*:\s*([0-9.]+),\s*"passwords"\s*:\s*\[([^\]]*)\]\s*\},?', NL + "$2;$3;$1;$4@@")
 r = repl(r, r'["\s,]*"["\s,]*', " ")
 r = repl(r, r"\s*@@\s*", NL)
-note("來源缺座標或密碼的門市，用這份補上；來源之後有完整資料時，以來源為準")
-r = text(text(FIX), NL, r)
-r = repl(r, r"(?m)^[+][0-9.]+;[0-9.]+;([^;\n]*);[^\n]*\n(?=(?s:.*)\n2[0-9][.][0-9]*;[0-9.]*;\1; *[0-9])", "")
-r = repl(r, r"(?m)^[+]", "")
-note("密碼一律先用含區碼 0 的完整電話，例如 03、02、07 開頭")
-flat = repl(r, r"; *([1-9][0-9]*) (0[0-9]+)", "; $2 $1")
+flat = r
 
 note("3. 目前位置")
 loc = act("getcurrentlocation", "Current Location")
@@ -136,10 +128,10 @@ with If(var("密碼清單"), 100) as c:
     spare = match(var("備用密碼"), "(?m)(?<=^", pw, ";)[0-9 ]+$")
     act("notification", WFNotificationActionTitle="已複製 Wi-Fi 密碼", WFNotificationActionBody=tok(pick, NL + "連不上再試：", spare), WFNotificationActionSound=False)
     c.other()
-    alert("沒有找到門市", "請截圖這個畫面。" + NL + "位置：", lat, ", ", lng, NL + "附近門市數：", n, NL + "資料：", match(var("門市檔案"), "updated [0-9]+"), NL + "距離：", var("距離清單"))
+    alert("沒有找到門市", "請截圖這個畫面。" + NL + "位置：", lat, ", ", lng, NL + "附近門市數：", n, NL + "資料：", match(var("門市檔案"), "data2 [0-9]+"), NL + "距離：", var("距離清單"))
 
 note("8. 每週一次，在最後更新本地資料")
-with If(match(var("門市檔案"), "updated ", WEEK), 101):
+with If(match(var("門市檔案"), "data2 ", WEEK), 101):
     fetch(False)
     note("9. 同時檢查捷徑有沒有新版；build 比這裡大就提示")
     info = act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))
@@ -155,5 +147,6 @@ wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflow
       "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 2071128575, "WFWorkflowIconGlyphNumber": 59511},
       "WFWorkflowImportQuestions": [], "WFWorkflowInputContentItemClasses": [], "WFWorkflowOutputContentItemClasses": [],
       "WFWorkflowTypes": [], "WFWorkflowHasOutputFallback": False, "WFWorkflowHasShortcutInputVariables": False}
+os.makedirs(H + "/dist", exist_ok=True)
 with open(H + "/dist/Louisa-WiFi.shortcut", "wb") as fh: plistlib.dump(wf, fh, fmt=plistlib.FMT_BINARY)
 print(len(A), "actions", os.path.getsize(H + "/dist/Louisa-WiFi.shortcut"), "bytes")
