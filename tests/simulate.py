@@ -17,7 +17,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
     def s(p):
         if not isinstance(p, dict): return str(p)
         v = p["Value"]
-        if p["WFSerializationType"] == "WFTextTokenAttachment": return "\n".join(map(str, val(v)))
+        if p["WFSerializationType"] == "WFTextTokenAttachment": return "\n".join(x if isinstance(x, str) else json.dumps(x) for x in val(v))
         u = v["string"].encode("utf-16-le"); r = ""; i = 0
         for k, a in sorted(v["attachmentsByRange"].items(), key=lambda t: int(t[0][1:].split(",")[0])):
             j = int(k[1:].split(",")[0]); assert u[2*j:2*j+2].decode("utf-16-le") == "\ufffc"
@@ -52,7 +52,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
             elif n in ("detect.text", "gettext"): t = s(p.get("WFInput") or p["WFTextActionText"]); r = [t] if t else []
             elif n == "downloadurl":
                 if net is None: raise ConnectionError(log)
-                r = [ver if "version.json" in p["WFURL"] else net]; log.append("version" if "version.json" in p["WFURL"] else "download")
+                v = "latest.json" in p["WFURL"]; r = [ver if v else net]; log.append("version" if v else "download")
             elif n == "file.createfolder": r = []; log.append("mkdir")
             elif n == "documentpicker.save": files[p["WFFileDestinationPath"]] = s(p["WFInput"]); r = []; log.append("save")
             elif n == "setvariable": V[p["WFVariableName"]] = list(lst(p["WFInput"])); r = []
@@ -73,6 +73,10 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
             elif n == "setclipboard": log.append(("copy", s(p["WFInput"]))); r = []
             elif n == "notification": log.append(("notify", s(p["WFNotificationActionBody"]))); r = []
             elif n == "alert": log.append(("alert", s(p["WFAlertActionMessage"]))); r = []
+            elif n == "detect.dictionary":
+                try: r = [json.loads(s(p["WFInput"]))]
+                except ValueError: r = []
+            elif n == "getvalueforkey": r = [str(d[p["WFDictionaryKey"]]) for d in lst(p["WFInput"]) if p["WFDictionaryKey"] in d]
             elif n == "detect.number": r = lst(p["WFInput"])
             elif n == "openurl": log.append(("open", s(p["WFInput"]))); r = []
             elif n == "exit": raise Exit(log)
@@ -116,5 +120,7 @@ chk = [run(repr(x["lat"]), repr(x["lng"]), dict(files))[0] for x in S[::6]]
 assert all(r[0] == "0" for l in chk for r in l[0][1]) and all(l[1][1][0] == "0" for l in chk); print("leading 0 in", len(chk), "runs; sample", chk[0][2])
 
 same = run("25.033", "121.5654", dict(files), "202701")[0]; new = run("25.033", "121.5654", dict(files), "202701", ver=NEWER)[0]; gone = run("25.033", "121.5654", dict(files), "202701", ver="404: Not Found")[0]
-assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; print("update prompt:", new[-2:])
+assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-2:])
+compact = json.dumps(json.loads(NEWER), ensure_ascii=False, separators=(",", ":")).replace("/", "\\/")   # 捷徑可能重新排版 JSON
+assert run("25.033", "121.5654", dict(files), "202701", ver=compact)[0][-2:] == new[-2:]; print("reformatted version.json OK")
 assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")

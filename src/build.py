@@ -2,7 +2,8 @@
 import itertools, plistlib, uuid, os, json
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = json.load(open(H + "/version.json"))
-VER_URL = "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/version.json"
+# 發布後由 Actions 更新。不讀 Release 附件：那裡以二進位檔傳回，實機上讀不出內容；raw 是純文字
+VER_URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/latest.json"
 OBJ, NL = "\ufffc", "\n"
 URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/data/stores.json"
 FILE = "LouisaWiFi/stores.txt"
@@ -136,14 +137,18 @@ note("8. 每週一次，在最後更新本地資料")
 with If(match(var("門市檔案"), "data2 ", WEEK), 101):
     fetch(False)
     note("9. 同時檢查捷徑有沒有新版；build 比這裡大就提示")
-    info = act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))
-    found = match(info, r'(?<="build": )[0-9]+')
-    with If(found, 100):
+    # 用辭典讀，不比對文字，才不受空格和斜線寫法影響
+    info = act("detect.dictionary", "Dictionary", WFInput=att(act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))))
+    value = lambda k: act("getvalueforkey", "Dictionary Value", WFInput=att(info), WFDictionaryKey=k, WFGetDictionaryValueType="Value")
+    found = value("build")
+    with If(found, 100) as c:
         latest = act("detect.number", "Numbers", WFInput=att(found))
         with If(latest, 2, WFNumberValue=str(VER["build"])):
-            act("alert", WFAlertActionTitle="捷徑有新版本", WFAlertActionMessage=tok("目前 " + VER["version"] + "，最新 ", match(info, r'(?<="version": ")[^"]+'), NL,
-                match(info, r'(?<="notes": ")[^"]+'), NL + "按「好」開啟下載頁，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
-            act("openurl", WFInput=tok(match(info, r'(?<="url": ")[^"]+')))
+            act("alert", WFAlertActionTitle="捷徑有新版本", WFAlertActionMessage=tok("目前 " + VER["version"] + "，最新 ", value("version"), NL,
+                value("notes"), NL + "按「好」開啟下載頁，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
+            act("openurl", WFInput=tok(value("url")))
+        c.other()
+        act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
 
 wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900,
       "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4271458815, "WFWorkflowIconGlyphNumber": 59867},  # 橘色、Wi-Fi

@@ -30,3 +30,16 @@ jobs:
           python3 -c 'import json; print(json.load(open("version.json"))["notes"])' > notes.txt
           gh release create "$GITHUB_REF_NAME" signed/Louisa-WiFi.shortcut version.json \
             --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.txt
+      - name: Announce the new version to installed shortcuts
+        if: github.ref_type == 'tag'
+        run: |
+          cp version.json "$RUNNER_TEMP/latest.json"
+          git fetch origin main
+          git checkout -f -B main origin/main
+          cp "$RUNNER_TEMP/latest.json" latest.json
+          git add latest.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Announce $GITHUB_REF_NAME"
+          git push origin main
