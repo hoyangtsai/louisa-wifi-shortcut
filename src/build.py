@@ -146,7 +146,7 @@ with If(match(var("門市檔案"), "data2 ", WEEK), 101):
             act("openurl", WFInput=tok(match(info, r'(?<="url": ")[^"]+')))
 
 wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900,
-      "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 2071128575, "WFWorkflowIconGlyphNumber": 59511},
+      "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4271458815, "WFWorkflowIconGlyphNumber": 59867},  # 橘色、Wi-Fi
       "WFWorkflowImportQuestions": [], "WFWorkflowInputContentItemClasses": [], "WFWorkflowOutputContentItemClasses": [],
       "WFWorkflowTypes": [], "WFWorkflowHasOutputFallback": False, "WFWorkflowHasShortcutInputVariables": False}
 os.makedirs(H + "/dist", exist_ok=True)

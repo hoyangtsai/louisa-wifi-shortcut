@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "build": 2,
+  "version": "1.1.1",
+  "build": 3,
   "url": "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/Louisa-WiFi.shortcut",
-  "notes": "門市資料改由這個專案每週整理，修正門市不必再重裝捷徑。"
+  "notes": "圖示換成橘色的 Wi-Fi。"
 }
