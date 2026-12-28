@@ -2,5 +2,5 @@
   "version": "1.1.2",
   "build": 4,
   "url": "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/Louisa-WiFi.shortcut",
-  "notes": "修正有新版時不會跳出提示的問題。"
+  "notes": "修正有新版時不會跳出提示的問題，並改成每次執行都檢查。"
 }

@@ -120,7 +120,8 @@ chk = [run(repr(x["lat"]), repr(x["lng"]), dict(files))[0] for x in S[::6]]
 assert all(r[0] == "0" for l in chk for r in l[0][1]) and all(l[1][1][0] == "0" for l in chk); print("leading 0 in", len(chk), "runs; sample", chk[0][2])
 
 same = run("25.033", "121.5654", dict(files), "202701")[0]; new = run("25.033", "121.5654", dict(files), "202701", ver=NEWER)[0]; gone = run("25.033", "121.5654", dict(files), "202701", ver="404: Not Found")[0]
-assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-2:])
+assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; now = run("25.033", "121.5654", dict(files), "202653", ver=NEWER)[0]; assert "download" not in now and now[-1][0] == "open"   # 同一週也要提示
+assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-2:])
 compact = json.dumps(json.loads(NEWER), ensure_ascii=False, separators=(",", ":")).replace("/", "\\/")   # 捷徑可能重新排版 JSON
 assert run("25.033", "121.5654", dict(files), "202701", ver=compact)[0][-2:] == new[-2:]; print("reformatted version.json OK")
 assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")
