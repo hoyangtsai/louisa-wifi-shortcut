@@ -155,7 +155,7 @@ with If(online, 100):   # 沒連網就安靜略過，下次再更新和檢查
         act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
 
 wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900,
-      "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4271458815, "WFWorkflowIconGlyphNumber": 59867},  # 橘色、Wi-Fi
+      "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4251333119, "WFWorkflowIconGlyphNumber": 59867},  # 橘紅色、Wi-Fi
       "WFWorkflowImportQuestions": [], "WFWorkflowInputContentItemClasses": [], "WFWorkflowOutputContentItemClasses": [],
       "WFWorkflowTypes": [], "WFWorkflowHasOutputFallback": False, "WFWorkflowHasShortcutInputVariables": False}
 os.makedirs(H + "/dist", exist_ok=True)
