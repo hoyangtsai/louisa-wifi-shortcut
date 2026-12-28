@@ -1,0 +1,126 @@
+"""小型模擬器：照捷徑檔的動作一步步執行，和直接計算的答案比對。"""
+import plistlib, re, os, sys, math, json, random
+H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, H + "/src")
+VERSION = open(H + "/version.json").read()
+NEWER = VERSION.replace('"build": %d' % json.loads(VERSION)["build"], '"build": 999')
+ACTS = plistlib.load(open(H + "/dist/Louisa-WiFi.shortcut", "rb"))["WFWorkflowActions"]
+RAW = open(H + "/data/stores.json").read()
+class Exit(Exception): pass
+def num(x): x = float(x); return str(int(x)) if x == int(x) else repr(x)
+def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
+    out, V, log, steps = {}, {}, [], [0]
+    def val(v):
+        if v["Type"] == "ActionOutput": return out.get(v["OutputUUID"], [])
+        if v["Type"] == "CurrentDate": return [week]
+        return V.get(v["VariableName"], [])
+    def s(p):
+        if not isinstance(p, dict): return str(p)
+        v = p["Value"]
+        if p["WFSerializationType"] == "WFTextTokenAttachment": return "\n".join(map(str, val(v)))
+        u = v["string"].encode("utf-16-le"); r = ""; i = 0
+        for k, a in sorted(v["attachmentsByRange"].items(), key=lambda t: int(t[0][1:].split(",")[0])):
+            j = int(k[1:].split(",")[0]); assert u[2*j:2*j+2].decode("utf-16-le") == "\ufffc"
+            r += u[2*i:2*j].decode("utf-16-le") + "\n".join(map(str, val(a))); i = j + 1
+        return r + u[2*i:].decode("utf-16-le")
+    lst = lambda p: val(p["Value"])
+    def end(i):
+        g = ACTS[i]["WFWorkflowActionParameters"]["GroupingIdentifier"]
+        m = [j for j in range(i + 1, len(ACTS)) if ACTS[j]["WFWorkflowActionParameters"].get("GroupingIdentifier") == g]
+        return m
+    def block(a, b, depth):
+        i, last = a, []
+        while i < b:
+            steps[0] += 1
+            n = ACTS[i]["WFWorkflowActionIdentifier"].replace("is.workflow.actions.", ""); p = ACTS[i]["WFWorkflowActionParameters"]
+            if n == "comment": i += 1; continue
+            if n == "conditional":
+                m = end(i); x = val(p["WFInput"]["Variable"]["Value"]); t = "\n".join(map(str, x)); c = p["WFCondition"]
+                ok = {99: lambda: p["WFConditionalActionString"] in t, 100: lambda: bool(t), 101: lambda: not t, 2: lambda: float(t or 0) > float(p["WFNumberValue"]), 0: lambda: float(t or 0) < float(p["WFNumberValue"])}[c]()
+                if ok: last = block(i + 1, m[0], depth)
+                elif len(m) == 2: last = block(m[0] + 1, m[1], depth)
+                i = m[-1] + 1; continue
+            if n in ("repeat.each", "repeat.count"):
+                e = end(i)[-1]; items = lst(p["WFInput"]) if n == "repeat.each" else range(p["WFRepeatCount"]); res = []
+                name = "Repeat Item" + (" %d" % (depth + 1) if depth else "")
+                for it in list(items):
+                    if n == "repeat.each": V[name] = [it]
+                    res += block(i + 1, e, depth + 1)
+                out[ACTS[e]["WFWorkflowActionParameters"]["UUID"]] = res; last = res; i = e + 1; continue
+            r = None
+            if n == "documentpicker.open": r = [files[p["WFGetFilePath"]]] if p["WFGetFilePath"] in files else []
+            elif n in ("detect.text", "gettext"): t = s(p.get("WFInput") or p["WFTextActionText"]); r = [t] if t else []
+            elif n == "downloadurl":
+                if net is None: raise ConnectionError(log)
+                r = [ver if "version.json" in p["WFURL"] else net]; log.append("version" if "version.json" in p["WFURL"] else "download")
+            elif n == "file.createfolder": r = []
+            elif n == "documentpicker.save": files[p["WFFileDestinationPath"]] = s(p["WFInput"]); r = []; log.append("save")
+            elif n == "setvariable": V[p["WFVariableName"]] = list(lst(p["WFInput"])); r = []
+            elif n == "appendvariable": V.setdefault(p["WFVariableName"], []); V[p["WFVariableName"]] = V[p["WFVariableName"]] + list(lst(p["WFInput"])); r = []
+            elif n == "getcurrentlocation": r = ["loc"]
+            elif n == "properties.locations": r = [la if p["WFContentItemPropertyName"] == "Latitude" else lo]
+            elif n == "text.match": r = [m.group(0) for m in re.finditer(s(p["WFMatchTextPattern"]), s(p["text"]))]
+            elif n == "text.replace":
+                rep = s(p.get("WFReplaceTextReplace", ""))
+                r = [re.sub(s(p["WFReplaceTextFind"]), lambda m: re.sub(r"\$(\d)", lambda k: m.group(int(k[1])) or "", rep), s(p["WFInput"]))]
+            elif n == "calculateexpression":
+                e = s(p["Input"]); assert re.fullmatch(r"[0-9.+\-*/()sqrt]+", e), e; r = [num(eval(e, {"sqrt": math.sqrt}))]
+            elif n == "round": r = [num(round(float(s(p["WFInput"]))))]
+            elif n == "count": r = [str(len(lst(p["Input"])))]
+            elif n == "text.combine": r = ["\n".join(lst(p["text"]))]
+            elif n == "statistics": x = [float(v) for v in lst(p["Input"])]; r = [num(min(x))] if x else []
+            elif n == "choosefromlist": log.append(("list", lst(p["WFInput"]))); r = [lst(p["WFInput"])[0]]
+            elif n == "setclipboard": log.append(("copy", s(p["WFInput"]))); r = []
+            elif n == "notification": log.append(("notify", s(p["WFNotificationActionBody"]))); r = []
+            elif n == "alert": log.append(("alert", s(p["WFAlertActionMessage"]))); r = []
+            elif n == "detect.number": r = lst(p["WFInput"])
+            elif n == "openurl": log.append(("open", s(p["WFInput"]))); r = []
+            elif n == "exit": raise Exit(log)
+            else: raise SystemExit("unknown " + n)
+            out[p["UUID"]] = r; last = r; i += 1
+        return last
+    block(0, len(ACTS), 0)
+    return log, steps[0]
+from patch import P, EXTRA_PW
+S = json.loads(RAW)
+for x in S:
+    if x["name"] in P: x["lat"], x["lng"] = P[x["name"]][:2]
+    if x["name"] in EXTRA_PW: x["passwords"] = EXTRA_PW[x["name"]]
+S = [x for x in S if x["lat"] > 20 and x["passwords"]]; print(len(S), "stores")
+dist = lambda x, a, b: math.hypot((x["lat"] - a) * 110800, (x["lng"] - b) * 101300)
+files = {}
+log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, str) else l[0] for l in log]); print("\n".join(log[2][1])); print(log[3:])
+print("second:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files)[0]])
+print("next week:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files, "202653")[0]])
+try: run("25.033", "121.5654", files, "202702", None)
+except ConnectionError as e: print("offline update, after copy:", [l[0] for l in e.args[0]])
+try: run("25.033", "121.5654", {}, net="404: Not Found")
+except Exit as e: print("bad download:", e.args[0])
+random.seed(1); bad = 0; mx = 0; N = 400
+for k in range(N):
+    x = random.choice(S); sp = random.choice([0.0005, 0.01, 0.05, 0.3])
+    a, b = x["lat"] + random.uniform(-sp, sp), x["lng"] + random.uniform(-sp, sp)
+    log, st = run(repr(a), repr(b), dict(files)); mx = max(mx, st)
+    got = {r.split("｜")[1].rsplit(" ", 1)[0] for r in next(l for l in log if l[0] == "list")[1]}
+    want = [y["name"] for y in sorted(S, key=lambda y: dist(y, a, b))[:3]]
+    miss = [w for w in want if w not in got]
+    if miss: bad += 1; print("diff", round(a, 4), round(b, 4), [(w, round(dist(next(y for y in S if y["name"] == w), a, b))) for w in want], got) if bad < 6 else None
+print("mismatch", bad, "of", N, "max steps", mx)
+print([x["name"] for x in S if len(str(x["lat"]).split(".")[1]) < 2 or len(str(x["lng"]).split(".")[1]) < 2])
+
+for a, b in (("24.99692", "121.31834"), ("25.0418", "121.5436"), ("22.7583", "121.1444"), ("24.9576", "121.2255")):
+    log, st = run(a, b, dict(files)); print(a, b, st, "steps"); print("\n".join(log[0][1]))
+from collections import Counter
+print("same spot:", [k for k, v in Counter((x["lat"], x["lng"]) for x in S).items() if v > 1])
+
+D = json.loads(RAW)   # 來源補上座標後不應重複
+for x in D:
+    if x["name"] == "桃園青溪門市": x["lat"], x["lng"] = 24.99692, 121.31834
+log, _ = run("24.99692", "121.31834", {}, net=json.dumps(D, ensure_ascii=False, indent=1)); print("upstream fixed:", log[2][1])
+
+chk = [run(repr(x["lat"]), repr(x["lng"]), dict(files))[0] for x in S[::6]]
+assert all(r[0] == "0" for l in chk for r in l[0][1]) and all(l[1][1][0] == "0" for l in chk); print("leading 0 in", len(chk), "runs; sample", chk[0][2])
+
+same = run("25.033", "121.5654", dict(files), "202701")[0]; new = run("25.033", "121.5654", dict(files), "202701", ver=NEWER)[0]; gone = run("25.033", "121.5654", dict(files), "202701", ver="404: Not Found")[0]
+assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; print("update prompt:", new[-2:])
+assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")
