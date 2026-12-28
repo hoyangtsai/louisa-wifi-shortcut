@@ -31,16 +31,15 @@
 ## 發布新版
 
 1. 修改 `src/build.py`，更新 `CHANGELOG.md`，以及 `version.json` 的 `version`、`notes`，`build` 加 1。
-2. 推送到 `main`，再打上同版本的標籤：
+2. 提交後，在登入 iCloud 的 Mac 上執行：
 
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+./release.sh
 ```
 
-GitHub Actions 會產生捷徑、跑測試、簽署、核對簽好的檔案，再發布到 Releases。
+腳本會產生捷徑、跑測試、用 Apple 的 `shortcuts sign` 簽署，再打標籤並推送。GitHub Actions 會重新產生一次，確認簽好的檔案和原始碼一致，再發布到 Releases。
 
-Apple 的 `shortcuts sign` 需要登入 iCloud 的 Mac，GitHub 的主機做不到，所以簽署用的是第三方服務 [ShortcutySign](https://sign.shortcuty.app/)，檔案會上傳到它的伺服器。發布前會拆開簽好的檔案，確認動作和這裡產生的完全相同，不同就停止發布。
+簽署不能在 GitHub Actions 上做，因為 `shortcuts sign` 需要登入 iCloud。
 
 `tests/simulate.py` 只模擬動作的邏輯，不能取代實機測試。
 

@@ -1,5 +1,5 @@
 """產生未簽署的捷徑檔 Louisa-WiFi.shortcut（只用捷徑內建動作，不執行 JavaScript）。"""
-import plistlib, uuid, os, json
+import itertools, plistlib, uuid, os, json
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VER = json.load(open(H + "/version.json"))
 VER_URL = "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/version.json"
@@ -7,9 +7,11 @@ OBJ, NL = "\ufffc", "\n"
 URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/data/stores.json"
 FILE = "LouisaWiFi/stores.txt"
 A = []
+_n = itertools.count()
+def uid(): return str(uuid.uuid5(uuid.NAMESPACE_URL, "louisa-wifi-shortcut/%d" % next(_n))).upper()   # 固定編號，每次產生的檔案都相同
 
 def act(name, out="", **p):
-    u = str(uuid.uuid4()).upper()
+    u = uid()
     A.append({"WFWorkflowActionIdentifier": "is.workflow.actions." + name, "WFWorkflowActionParameters": {"UUID": u, **p}})
     return {"OutputUUID": u, "OutputName": out or name, "Type": "ActionOutput"}
 var = lambda n: {"Type": "Variable", "VariableName": n}
@@ -35,7 +37,7 @@ def repl(v, find, *to):
 calc = lambda *p: act("calculateexpression", "Calculation Result", Input=tok(*p))
 
 class block:   # 如果 / 重複
-    def __init__(s, name, **p): s.n, s.g, s.p = name, str(uuid.uuid4()).upper(), p
+    def __init__(s, name, **p): s.n, s.g, s.p = name, uid(), p
     def __enter__(s):
         A.append({"WFWorkflowActionIdentifier": "is.workflow.actions." + s.n,
                   "WFWorkflowActionParameters": {"GroupingIdentifier": s.g, "WFControlFlowMode": 0, **s.p}}); return s

@@ -3,7 +3,7 @@
 ## 1.1.0 (build 2) - 2026-12-28
 
 - 門市資料改由這個倉庫提供，每週自動和來源合併，修正門市不必重裝捷徑
-- 推送標籤後自動簽署並發布到 GitHub Releases
+- `release.sh` 簽署並打標籤，GitHub Actions 核對後發布到 Releases
 
 ## 1.0.0 (build 1) - 2026-12-28
 

@@ -1,5 +1,5 @@
 name: Release
-# 改動捷徑時會產生、測試、簽署並核對；只有推送 v* 標籤才會發布
+# 改動捷徑時會產生並測試；推送 v* 標籤（由 release.sh 執行）才會核對簽署並發布
 on:
   push:
     tags: ["v*"]
@@ -9,35 +9,24 @@ permissions:
   contents: write
 jobs:
   release:
-    runs-on: macos-latest   # 需要 aea、aa 來檢查簽好的檔案
+    runs-on: macos-latest   # 需要 aea、aa 來拆開簽好的檔案
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Check that the tag matches version.json
-        if: github.ref_type == 'tag'
-        run: test "$GITHUB_REF_NAME" = "v$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
       - name: Build and test
         run: |
           python3 src/build.py
           python3 tests/simulate.py
-      - name: Sign with Shortcuty
-        run: |
-          mkdir release
-          code=$(curl --show-error --silent --max-time 180 --dump-header headers.txt \
-            --form 'file=@dist/Louisa-WiFi.shortcut' \
-            --output release/Louisa-WiFi.shortcut --write-out '%{http_code}' \
-            https://sign.shortcuty.app/api/v1/sign)
-          if [ "$code" != 200 ]; then
-            echo "::error::Signing failed with HTTP $code"
-            cat headers.txt; head -c 1500 release/Louisa-WiFi.shortcut; exit 1
-          fi
-      - name: Verify the signed file
-        run: python3 src/verify_signed.py dist/Louisa-WiFi.shortcut release/Louisa-WiFi.shortcut
+      - name: Check that the tag matches version.json
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
+      - name: Verify that the signed file matches the source
+        if: github.ref_type == 'tag'
+        run: python3 src/verify_signed.py dist/Louisa-WiFi.shortcut signed/Louisa-WiFi.shortcut
       - name: Publish
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp version.json release/
           python3 -c 'import json; print(json.load(open("version.json"))["notes"])' > notes.txt
-          gh release create "$GITHUB_REF_NAME" release/Louisa-WiFi.shortcut release/version.json \
+          gh release create "$GITHUB_REF_NAME" signed/Louisa-WiFi.shortcut version.json \
             --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.txt
