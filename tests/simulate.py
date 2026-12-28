@@ -52,7 +52,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
             elif n in ("detect.text", "gettext"): t = s(p.get("WFInput") or p["WFTextActionText"]); r = [t] if t else []
             elif n == "downloadurl":
                 if net is None: raise ConnectionError(log)
-                v = "latest.json" in p["WFURL"]; r = [ver if v else net]; log.append("version" if v else "download")
+                u = s(p["WFURL"]); v = "latest.json" in u; r = ["<file>" if u.endswith(".shortcut") else ver if v else net]; log.append(("get", u) if u.endswith(".shortcut") else "version" if v else "download")
             elif n == "getipaddress": r = [ip] if ip else []
             elif n == "file.createfolder": r = []; log.append("mkdir")
             elif n == "documentpicker.save": files[p["WFFileDestinationPath"]] = s(p["WFInput"]); r = []; log.append("save")
@@ -79,6 +79,8 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
                 except ValueError: r = []
             elif n == "getvalueforkey": r = [str(d[p["WFDictionaryKey"]]) for d in lst(p["WFInput"]) if p["WFDictionaryKey"] in d]
             elif n == "detect.number": r = lst(p["WFInput"])
+            elif n == "setitemname": r = [p["WFName"]] if lst(p["WFInput"]) else []
+            elif n == "openin": log.append(("open", p["WFOpenInAppIdentifier"], s(p["WFInput"]))); r = []
             elif n == "openurl": log.append(("open", s(p["WFInput"]))); r = []
             elif n == "exit": raise Exit(log)
             else: raise SystemExit("unknown " + n)
@@ -123,7 +125,7 @@ assert all(r[0] == "0" for l in chk for r in l[0][1]) and all(l[1][1][0] == "0" 
 
 same = run("25.033", "121.5654", dict(files), "202701")[0]; new = run("25.033", "121.5654", dict(files), "202701", ver=NEWER)[0]; gone = run("25.033", "121.5654", dict(files), "202701", ver="404: Not Found")[0]
 assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] == "open"; now = run("25.033", "121.5654", dict(files), "202653", ver=NEWER)[0]; assert "download" not in now and now[-1][0] == "open"   # 同一週也要提示
-assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-2:])
+assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-3:])
 compact = json.dumps(json.loads(NEWER), ensure_ascii=False, separators=(",", ":")).replace("/", "\\/")   # 捷徑可能重新排版 JSON
-assert run("25.033", "121.5654", dict(files), "202701", ver=compact)[0][-2:] == new[-2:]; print("reformatted version.json OK")
+assert run("25.033", "121.5654", dict(files), "202701", ver=compact)[0][-3:] == new[-3:]; print("reformatted version.json OK")
 assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")

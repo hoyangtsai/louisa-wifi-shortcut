@@ -149,8 +149,12 @@ with If(online, 100):   # 沒連網就安靜略過，下次再更新和檢查
         latest = act("detect.number", "Numbers", WFInput=att(found))
         with If(latest, 2, WFNumberValue=str(VER["build"])):
             act("alert", WFAlertActionTitle="捷徑有新版本", WFAlertActionMessage=tok("目前 " + VER["version"] + "，最新 ", value("version"), NL,
-                value("notes"), NL + "按「好」開啟下載頁，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
-            act("openurl", WFInput=tok(value("url")))
+                value("notes"), NL + "按「好」更新，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
+            # 不開 Safari：直接下載簽好的檔案，交給「捷徑」打開；同名時系統會問要取代還是保留兩者
+            # shortcuts://import-shortcut 只接受 iCloud 連結，不能用
+            new = act("setitemname", "Renamed Item", WFInput=att(act("downloadurl", "Contents of URL", WFURL=tok(value("url")), WFHTTPMethod="GET")), WFName="Louisa-WiFi.shortcut")
+            act("openin", WFInput=att(new), WFOpenInAskWhenRun=False, WFOpenInAppIdentifier="com.apple.shortcuts",
+                WFSelectedApp={"BundleIdentifier": "com.apple.shortcuts", "Name": "Shortcuts", "TeamIdentifier": "0000000000"})
         c.other()
         act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
 

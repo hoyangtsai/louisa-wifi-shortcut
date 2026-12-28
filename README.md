@@ -6,7 +6,7 @@
 
 在 iPhone、iPad 或 Mac 上下載 [最新版捷徑](https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/Louisa-WiFi.shortcut)，打開後按「加入捷徑」。
 
-第一次執行時，請允許取用位置、連線到 GitHub 和存取檔案。更新時會多一份捷徑，加入新版後請刪掉舊的。
+第一次執行時，請允許取用位置、連線到 GitHub 和存取檔案。有新版時會跳出提示，按「好」就會下載並打開新版，選「取代」即可換掉舊的。
 
 ## 運作方式
 
