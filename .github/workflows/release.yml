@@ -22,10 +22,14 @@ jobs:
       - name: Sign with Shortcuty
         run: |
           mkdir release
-          curl --fail --show-error --silent --retry 3 --max-time 120 \
+          code=$(curl --show-error --silent --max-time 180 --dump-header headers.txt \
             --form 'file=@dist/Louisa-WiFi.shortcut' \
-            --output release/Louisa-WiFi.shortcut \
-            https://sign.shortcuty.app/api/v1/sign
+            --output release/Louisa-WiFi.shortcut --write-out '%{http_code}' \
+            https://sign.shortcuty.app/api/v1/sign)
+          if [ "$code" != 200 ]; then
+            echo "::error::Signing failed with HTTP $code"
+            cat headers.txt; head -c 1500 release/Louisa-WiFi.shortcut; exit 1
+          fi
       - name: Verify the signed file
         run: python3 src/verify_signed.py dist/Louisa-WiFi.shortcut release/Louisa-WiFi.shortcut
       - name: Publish
