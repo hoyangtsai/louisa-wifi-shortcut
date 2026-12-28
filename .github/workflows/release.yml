@@ -1,7 +1,10 @@
 name: Release
+# 改動捷徑時會產生、測試、簽署並核對；只有推送 v* 標籤才會發布
 on:
   push:
     tags: ["v*"]
+    branches: [main]
+    paths: ["src/build.py", "src/verify_signed.py", "tests/**", "version.json", ".github/workflows/release.yml"]
 permissions:
   contents: write
 jobs:
@@ -10,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Check that the tag matches version.json
+        if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
       - name: Build and test
         run: |
@@ -25,6 +29,7 @@ jobs:
       - name: Verify the signed file
         run: python3 src/verify_signed.py dist/Louisa-WiFi.shortcut release/Louisa-WiFi.shortcut
       - name: Publish
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
