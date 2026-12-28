@@ -133,23 +133,26 @@ with If(var("密碼清單"), 100) as c:
     c.other()
     alert("沒有找到門市", "請截圖這個畫面。" + NL + "位置：", lat, ", ", lng, NL + "附近門市數：", n, NL + "資料：", match(var("門市檔案"), "data2 [0-9]+"), NL + "距離：", var("距離清單"))
 
-note("8. 每週一次，在最後更新本地資料")
-with If(match(var("門市檔案"), "data2 ", WEEK), 101):
-    fetch(False)
+# 沒連網時「取得 URL 內容」會跳錯誤，捷徑又無法攔截錯誤，所以先看有沒有網路位址
+online = match(act("getipaddress", "Current IP Address", WFIPAddressSourceOption="Local", WFIPAddressTypeOption="IPv4"), r"^(?!127[.]|169[.]254[.])[0-9]+[.][0-9.]+")
+with If(online, 100):   # 沒連網就安靜略過，下次再更新和檢查
+    note("8. 有連網才做：每週一次更新本地資料")
+    with If(match(var("門市檔案"), "data2 ", WEEK), 101):
+        fetch(False)
 
-note("9. 每次都檢查捷徑有沒有新版；build 比這裡大就提示")
-# 用辭典讀，不比對文字，才不受空格和斜線寫法影響
-info = act("detect.dictionary", "Dictionary", WFInput=att(act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))))
-value = lambda k: act("getvalueforkey", "Dictionary Value", WFInput=att(info), WFDictionaryKey=k, WFGetDictionaryValueType="Value")
-found = value("build")
-with If(found, 100) as c:
-    latest = act("detect.number", "Numbers", WFInput=att(found))
-    with If(latest, 2, WFNumberValue=str(VER["build"])):
-        act("alert", WFAlertActionTitle="捷徑有新版本", WFAlertActionMessage=tok("目前 " + VER["version"] + "，最新 ", value("version"), NL,
-            value("notes"), NL + "按「好」開啟下載頁，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
-        act("openurl", WFInput=tok(value("url")))
-    c.other()
-    act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
+    note("9. 每次都檢查捷徑有沒有新版；build 比這裡大就提示")
+    # 用辭典讀，不比對文字，才不受空格和斜線寫法影響
+    info = act("detect.dictionary", "Dictionary", WFInput=att(act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))))
+    value = lambda k: act("getvalueforkey", "Dictionary Value", WFInput=att(info), WFDictionaryKey=k, WFGetDictionaryValueType="Value")
+    found = value("build")
+    with If(found, 100) as c:
+        latest = act("detect.number", "Numbers", WFInput=att(found))
+        with If(latest, 2, WFNumberValue=str(VER["build"])):
+            act("alert", WFAlertActionTitle="捷徑有新版本", WFAlertActionMessage=tok("目前 " + VER["version"] + "，最新 ", value("version"), NL,
+                value("notes"), NL + "按「好」開啟下載頁，按「取消」略過。"), WFAlertActionCancelButtonShown=True)
+            act("openurl", WFInput=tok(value("url")))
+        c.other()
+        act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
 
 wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900,
       "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4271458815, "WFWorkflowIconGlyphNumber": 59867},  # 橘色、Wi-Fi

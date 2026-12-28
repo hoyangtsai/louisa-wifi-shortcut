@@ -8,7 +8,7 @@ ACTS = plistlib.load(open(H + "/dist/Louisa-WiFi.shortcut", "rb"))["WFWorkflowAc
 RAW = open(H + "/data/stores.json").read()
 class Exit(Exception): pass
 def num(x): x = float(x); return str(int(x)) if x == int(x) else repr(x)
-def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
+def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
     out, V, log, steps = {}, {}, [], [0]
     def val(v):
         if v["Type"] == "ActionOutput": return out.get(v["OutputUUID"], [])
@@ -53,6 +53,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION):
             elif n == "downloadurl":
                 if net is None: raise ConnectionError(log)
                 v = "latest.json" in p["WFURL"]; r = [ver if v else net]; log.append("version" if v else "download")
+            elif n == "getipaddress": r = [ip] if ip else []
             elif n == "file.createfolder": r = []; log.append("mkdir")
             elif n == "documentpicker.save": files[p["WFFileDestinationPath"]] = s(p["WFInput"]); r = []; log.append("save")
             elif n == "setvariable": V[p["WFVariableName"]] = list(lst(p["WFInput"])); r = []
@@ -92,8 +93,9 @@ files = {}
 log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, str) else l[0] for l in log]); print("\n".join(log[3][1])); print(log[4:])
 print("second:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files)[0]])
 print("next week:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files, "202653")[0]])
-try: run("25.033", "121.5654", files, "202702", None)
-except ConnectionError as e: print("offline update, after copy:", [l[0] for l in e.args[0]])
+for ip in ("", "127.0.0.1", "169.254.3.4"):   # 沒連網：照樣複製，不連線也不跳錯誤
+    off = run("25.033", "121.5654", files, "202702", None, ip=ip)[0]; assert [l[0] for l in off] == ["list", "copy", "notify"], off
+print("offline: no error")
 try: run("25.033", "121.5654", {}, net="404: Not Found")
 except Exit as e: print("bad download:", e.args[0])
 random.seed(1); bad = 0; mx = 0; N = 400
