@@ -2,16 +2,19 @@
 
 overrides 規則：lat/lng 只在來源缺座標時補上；passwords 一律以 overrides 為準。
 place_ids：門市名稱對應的 Apple 地圖編號，沒有的門市就不加 place_id。
+coord_fixes：[來源的錯誤經度, 修正後的經度]。這些門市的來源經度都固定偏西 0.002189 度。
 """
 import json, os, re, sys, urllib.request
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://raw.githubusercontent.com/madeyexz/louisa-wifi/main/data/stores.json"
 
-def merge(stores, over, places):
+def merge(stores, over, places, fixes={}):
     seen = set()
     for i, s in enumerate(stores):
         o = over.get(s["name"], {}); seen.add(s["name"])
         if not s["lat"] and "lat" in o: s["lat"], s["lng"] = o["lat"], o["lng"]
+        wrong, right = fixes.get(s["name"], (None, None))
+        if s["lng"] and s["lng"] == wrong: s["lng"] = right   # 來源改過座標就不套用
         # 帶區碼 0 的完整號碼排第一
         s["passwords"] = o.get("passwords") or sorted(s["passwords"], key=lambda p: p[0] != "0")
         if s["name"] in places:
@@ -33,6 +36,6 @@ def check(stores):
 if __name__ == "__main__":
     raw = open(sys.argv[1], "rb").read() if len(sys.argv) > 1 else urllib.request.urlopen(URL, timeout=30).read()
     stores = json.loads(raw); check(stores)
-    stores = merge(stores, json.load(open(H + "/data/overrides.json")), json.load(open(H + "/data/place_ids.json"))); check(stores)
+    stores = merge(stores, json.load(open(H + "/data/overrides.json")), json.load(open(H + "/data/place_ids.json")), json.load(open(H + "/data/coord_fixes.json"))); check(stores)
     with open(H + "/data/stores.json", "w") as f: f.write(json.dumps(stores, ensure_ascii=False, indent=1) + "\n")
     print(len(stores), "stores,", sum(bool(s["lat"] and s["passwords"]) for s in stores), "usable")
