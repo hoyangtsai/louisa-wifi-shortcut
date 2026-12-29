@@ -1,5 +1,5 @@
 """小型模擬器：照捷徑檔的動作一步步執行，和直接計算的答案比對。"""
-import plistlib, re, os, sys, math, json, random
+import plistlib, re, os, sys, math, json, random, urllib.parse
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, H + "/src")
 VERSION = open(H + "/version.json").read()
@@ -8,7 +8,7 @@ ACTS = plistlib.load(open(H + "/dist/Louisa-WiFi.shortcut", "rb"))["WFWorkflowAc
 RAW = open(H + "/data/stores.json").read()
 class Exit(Exception): pass
 def num(x): x = float(x); return str(int(x)) if x == int(x) else repr(x)
-def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
+def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5", choose="不用", pick=0):
     out, V, log, steps = {}, {}, [], [0]
     def val(v):
         if v["Type"] == "ActionOutput": return out.get(v["OutputUUID"], [])
@@ -47,6 +47,10 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
                     if n == "repeat.each": V[name] = [it]
                     res += block(i + 1, e, depth + 1)
                 out[ACTS[e]["WFWorkflowActionParameters"]["UUID"]] = res; last = res; i = e + 1; continue
+            if n == "choosefrommenu":
+                m = end(i); assert [ACTS[j]["WFWorkflowActionParameters"].get("WFMenuItemTitle") for j in m[:-1]] == p["WFMenuItems"]
+                log.append(("menu", s(p["WFMenuPrompt"]))); k = p["WFMenuItems"].index(choose)
+                last = block(m[k] + 1, m[k + 1], depth); i = m[-1] + 1; continue
             r = None
             if n == "documentpicker.open": r = [files[p["WFGetFilePath"]]] if p["WFGetFilePath"] in files else []
             elif n in ("detect.text", "gettext"): t = s(p.get("WFInput") or p["WFTextActionText"]); r = [t] if t else []
@@ -70,7 +74,7 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
             elif n == "count": r = [str(len(lst(p["Input"])))]
             elif n == "text.combine": r = ["\n".join(lst(p["text"]))]
             elif n == "statistics": x = [float(v) for v in lst(p["Input"])]; r = [num(min(x))] if x else []
-            elif n == "choosefromlist": log.append(("list", lst(p["WFInput"]))); r = [lst(p["WFInput"])[0]]
+            elif n == "choosefromlist": log.append(("list", lst(p["WFInput"]))); r = [lst(p["WFInput"])[min(pick, len(lst(p["WFInput"])) - 1)]]
             elif n == "setclipboard": log.append(("copy", s(p["WFInput"]))); r = []
             elif n == "notification": log.append(("notify", s(p["WFNotificationActionBody"]))); r = []
             elif n == "alert": log.append(("alert", s(p["WFAlertActionMessage"]))); r = []
@@ -82,7 +86,10 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5"):
             elif n == "setitemname": r = [p["WFName"]] if lst(p["WFInput"]) else []
             elif n == "openin": log.append(("open", p["WFOpenInAppIdentifier"], s(p["WFInput"]))); r = []
             elif n == "openurl": log.append(("open", s(p["WFInput"]))); r = []
-            elif n == "exit": raise Exit(log)
+            elif n == "urlencode": assert p["WFEncodeMode"] == "Encode"; r = [urllib.parse.quote(s(p["WFInput"]), safe="")]
+            elif n == "exit":
+                if i == len(ACTS) - 1: return last   # 正常結束
+                raise Exit(log)
             else: raise SystemExit("unknown " + n)
             out[p["UUID"]] = r; last = r; i += 1
         return last
@@ -96,7 +103,7 @@ log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, s
 print("second:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files)[0]])
 print("next week:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files, "202653")[0]])
 for ip in ("", "127.0.0.1", "169.254.3.4"):   # 沒連網：照樣複製，不連線也不跳錯誤
-    off = run("25.033", "121.5654", files, "202702", None, ip=ip)[0]; assert [l[0] for l in off] == ["list", "copy", "notify"], off
+    off = run("25.033", "121.5654", files, "202702", None, ip=ip)[0]; assert [l[0] for l in off] == ["list", "copy", "menu", "notify"], off
 print("offline: no error")
 try: run("25.033", "121.5654", {}, net="404: Not Found")
 except Exit as e: print("bad download:", e.args[0])
@@ -128,4 +135,31 @@ assert not any(l[0] in ("alert", "open") for l in same + gone) and new[-1][0] ==
 assert gone[-1][0] == "notify" and "讀不到" in gone[-1][1]; print("update prompt:", new[-3:])
 compact = json.dumps(json.loads(NEWER), ensure_ascii=False, separators=(",", ":")).replace("/", "\\/")   # 捷徑可能重新排版 JSON
 assert run("25.033", "121.5654", dict(files), "202701", ver=compact)[0][-3:] == new[-3:]; print("reformatted version.json OK")
+
+# 打開地圖：連結要指向剛才點的那家，開完就結束
+def go(a, b, k, fs=files, **kw):
+    try: run(repr(a), repr(b), dict(fs), pick=k, choose="打開地圖", **kw)
+    except Exit as e: return e.args[0]
+    raise AssertionError("did not stop after opening the map")
+kinds = set()
+def check_map(a, b, k):
+    log = go(a, b, k, week="202653"); assert [l[0] for l in log] == ["list", "copy", "menu", "notify", "open"], log
+    row = log[0][1][min(k, len(log[0][1]) - 1)]; u = urllib.parse.urlsplit(log[-1][1]); q = urllib.parse.parse_qs(u.query)
+    assert u.netloc + u.path == "maps.apple.com/place" and " " not in log[-1][1]
+    name = row.split("｜")[1].rsplit(" ", 1)[0]; assert "「" + name + "」" in log[2][1], log[2]
+    y = next(y for y in S if y["name"] == name)
+    if "place_id" in y: assert q == {"place-id": [y["place_id"]]}, (row, q)
+    else: assert q["name"] == ["路易莎 " + name] and [y["lat"], y["lng"]] == [float(v) for v in q["coordinate"][0].split(",")], (row, q)
+    kinds.add("place_id" in y)
+    return log
+for i in range(300):
+    x = random.choice(S); sp = random.choice([0, 0.0005, 0.01, 0.05, 0.3]); g = check_map(x["lat"] + random.uniform(-sp, sp), x["lng"] + random.uniform(-sp, sp), i % 3)
+for a, b in ((25.0465, 121.5440), (24.33, 120.70)):   # 相鄰且密碼相同的門市
+    for k in range(3): check_map(a, b, k)
+check_map(25.026, 121.4194, 0); assert kinds == {True, False}; print("map ok:", g[-2:])
+assert [l if isinstance(l, str) else l[0] for l in go(25.033, 121.5654, 0, week="202701", ver=NEWER)][-3:] == ["download", "save", "open"]   # 仍會每週更新資料，但不跳新版提示
+bare = {"LouisaWiFi/stores.txt": re.sub(r'\n  "place_id": "[^"]*",', "", files["LouisaWiFi/stores.txt"])}   # 1.1.4 存的檔案，同一週也要更新，當次就能用
+up = go(25.026, 121.4194, 0, fs=bare, week="202653"); assert [l if isinstance(l, str) else l[0] for l in up][-3:] == ["download", "save", "open"] and "place-id=" in up[-1][1], up
+assert "coordinate=" in go(25.026, 121.4194, 0, fs=bare, week="202653", net=None, ip="")[-1][1]
+assert go(25.033, 121.5654, 0, week="202702", net=None, ip="")[-1][0] == "open"   # 沒連網也能開
 assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")

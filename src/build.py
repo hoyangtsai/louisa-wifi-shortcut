@@ -5,7 +5,7 @@ VER = json.load(open(H + "/version.json"))
 # 發布後由 Actions 更新。不讀 Release 附件：那裡以二進位檔傳回，實機上讀不出內容；raw 是純文字
 VER_URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/latest.json"
 OBJ, NL = "\ufffc", "\n"
-URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/main/data/stores.json"
+URL = "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/%s/data/stores.json" % os.environ.get("DATA_BRANCH", "main")   # 測試版可以改讀分支上的資料
 FILE = "LouisaWiFi/stores.txt"
 A = []
 _n = itertools.count()
@@ -45,6 +45,11 @@ class block:   # 如果 / 重複
     def other(s): act(s.n, GroupingIdentifier=s.g, WFControlFlowMode=1)
     def __exit__(s, *a): s.end = act(s.n, "Repeat Results", GroupingIdentifier=s.g, WFControlFlowMode=2)
 def If(v, code, **p): return block("conditional", WFCondition=code, WFInput={"Type": "Variable", "Variable": att(v)}, **p)
+class menu:   # 從選單中選擇
+    def __init__(s, items, *prompt): s.items, s.prompt, s.g = items, prompt, uid()
+    def __enter__(s): act("choosefrommenu", GroupingIdentifier=s.g, WFControlFlowMode=0, WFMenuPrompt=tok(*s.prompt), WFMenuItems=s.items); return s
+    def case(s, title): act("choosefrommenu", GroupingIdentifier=s.g, WFControlFlowMode=1, WFMenuItemTitle=title)
+    def __exit__(s, *a): act("choosefrommenu", GroupingIdentifier=s.g, WFControlFlowMode=2)
 def alert(title, *msg): act("alert", WFAlertActionTitle=title, WFAlertActionMessage=tok(*msg), WFAlertActionCancelButtonShown=False)
 
 def fetch(first):
@@ -54,13 +59,13 @@ def fetch(first):
         if first:
             with If(local, 101): act("file.createfolder", WFFilePath="LouisaWiFi")
         act("documentpicker.save", "Saved File", WFInput=att(new), WFAskWhereToSave=False, WFFileDestinationPath=FILE, WFSaveFileOverwrite=True)
+        setv("門市檔案", new)
         if first:
-            setv("門市檔案", new)
             c.other()
             alert("下載失敗", "拿不到門市資料，請確認網路後再執行一次。")
             act("exit")
 
-note("路易莎 Wi-Fi " + VER["version"] + NL + "找最近的 3 家路易莎，點一家就複製 Wi-Fi 密碼。" + NL + "資料存在 iCloud 雲碟的 Shortcuts/LouisaWiFi/stores.txt，刪掉它就會重新下載。")
+note("路易莎 Wi-Fi " + VER["version"] + NL + "找最近的 3 家路易莎，點一家就複製 Wi-Fi 密碼，還能打開地圖看位置。" + NL + "資料存在 iCloud 雲碟的 Shortcuts/LouisaWiFi/stores.txt，刪掉它就會重新下載。")
 note("1. 讀本地資料；沒有就下載")
 f = act("documentpicker.open", "File", WFGetFilePath=FILE, WFFileErrorIfNotFound=False, WFShowFilePicker=False)
 local = act("detect.text", "Text", WFInput=att(f))
@@ -95,10 +100,12 @@ def near(digits, reach):
     setv("候選門市", m)
     return act("count", "Count", WFCountType="Items", Input=att(m))
 n = near(2, 2)
-with If(n, 0, WFNumberValue="5"):
-    n2 = near(1, 2)
-    with If(n2, 0, WFNumberValue="3"):
-        setv("候選門市", match(flat, "(?m)^2[0-9][.][0-9]*;[0-9.]*" + TAIL[6:]))
+with If(n, 0, WFNumberValue="5"):   # 中間多一級，才不用一下子就算 300 多家
+    n2 = near(2, 7)
+    with If(n2, 0, WFNumberValue="5"):
+        n3 = near(1, 2)
+        with If(n3, 0, WFNumberValue="3"):
+            setv("候選門市", match(flat, "(?m)^2[0-9][.][0-9]*;[0-9.]*" + TAIL[6:]))
 
 note("5. 算距離（公分，加 100 避免位數不足）")
 with block("repeat.each", WFInput=att(var("候選門市"))) as loop:
@@ -121,14 +128,23 @@ for _ in range(3):
     with If(row, 100):
         add("密碼清單", shop)
         add("備用密碼", text(repl(row, r"^[0-9]+;[^;]*;[^;]*;[^;]*; *([0-9]+) *(.*)$", "$1;$2")))
+        add("門市位置", text(repl(row, r"^[0-9]+;[^;]*;[^;]*;[^;]*; *([0-9]+).*$", "$1"), ";", far, ";", repl(row, r"^[0-9]+;([^;]*);([^;]*);.*$", "$1,$2")))
     setv("距離清單", repl(var("距離清單"), ("(?m)^", low, ";.*$")))
 
-note("7. 顯示清單並複製")
+note("7. 顯示清單並複製，再問要不要看地圖")
 with If(var("密碼清單"), 100) as c:
     pick = act("choosefromlist", "Chosen Item", WFInput=att(var("密碼清單")), WFChooseFromListActionPrompt="最近的 3 家路易莎，點一家來複製密碼")
     pw = match(pick, "^[0-9]+")
     act("setclipboard", WFInput=att(pw))
     spare = match(var("備用密碼"), "(?m)(?<=^", pw, ";)[0-9 ]+$")
+    name = repl(pick, r"^[0-9]+｜| [^ ]+$")
+    with menu(["打開地圖", "不用"], "已複製密碼 ", pw, NL + "要在地圖上看「", name, "」的位置嗎？") as m:
+        m.case("打開地圖")
+        key = repl(pick, r"^([0-9]+)｜.* ([^ ]+)$", "$1;$2")   # 有幾家店密碼相同，要加距離才分得出來
+        pos = repl(match(var("門市位置"), "(?m)(?<=^", key, ";).*$"), r"\n[\s\S]*$")
+        setv("地圖位置", pos)
+        m.case("不用")
+    # 選完才通知，橫幅才不會蓋住選單
     act("notification", WFNotificationActionTitle="已複製 Wi-Fi 密碼", WFNotificationActionBody=tok(pick, NL + "連不上再試：", spare), WFNotificationActionSound=False)
     c.other()
     alert("沒有找到門市", "請截圖這個畫面。" + NL + "位置：", lat, ", ", lng, NL + "附近門市數：", n, NL + "資料：", match(var("門市檔案"), "data2 [0-9]+"), NL + "距離：", var("距離清單"))
@@ -137,9 +153,20 @@ with If(var("密碼清單"), 100) as c:
 online = match(act("getipaddress", "Current IP Address", WFIPAddressSourceOption="Local", WFIPAddressTypeOption="IPv4"), r"^(?!127[.]|169[.]254[.])[0-9]+[.][0-9.]+")
 with If(online, 100):   # 沒連網就安靜略過，下次再更新和檢查
     note("8. 有連網才做：每週一次更新本地資料")
-    with If(match(var("門市檔案"), "data2 ", WEEK), 101):
+    with If(match(var("門市檔案"), "data2 ", WEEK, r'[\s\S]*?"place_id"'), 101):   # 1.1.4 以前存的檔案沒有 place_id，也要更新
         fetch(False)
 
+with If(var("地圖位置"), 100):   # 要看地圖就到此為止，不在地圖上跳更新提示；下次不看地圖時再檢查新版
+    note("有 Apple 地圖編號就打開門市的卡片，沒有就在座標上放大頭釘")
+    pos = var("地圖位置")
+    place = match(var("門市檔案"), r'I[0-9A-F]+(?="\s*,\s*"lat"\s*:\s*', repl(pos, ",.*$"), r'\s*,\s*"lng"\s*:\s*', repl(pos, "^.*,"), r"\s*,)")
+    with If(place, 100) as c:
+        act("openurl", WFInput=tok("https://maps.apple.com/place?place-id=", place))
+        c.other()
+        act("openurl", WFInput=tok("https://maps.apple.com/place?coordinate=", pos, "&name=", act("urlencode", "URL Encoded Text", WFEncodeMode="Encode", WFInput=tok("路易莎 ", name))))
+    act("exit")
+
+with If(online, 100):
     note("9. 每次都檢查捷徑有沒有新版；build 比這裡大就提示")
     # 用辭典讀，不比對文字，才不受空格和斜線寫法影響
     info = act("detect.dictionary", "Dictionary", WFInput=att(act("detect.text", "Text", WFInput=att(act("downloadurl", "Contents of URL", WFURL=VER_URL, WFHTTPMethod="GET")))))
@@ -157,6 +184,8 @@ with If(online, 100):   # 沒連網就安靜略過，下次再更新和檢查
                 WFSelectedApp={"BundleIdentifier": "com.apple.shortcuts", "Name": "Shortcuts", "TeamIdentifier": "0000000000"})
         c.other()
         act("notification", WFNotificationActionTitle="檢查新版失敗", WFNotificationActionBody="讀不到最新版本資訊，不影響剛才複製的密碼。", WFNotificationActionSound=False)
+
+act("exit")   # 明確結束，否則最後一個動作的結果會被當成輸出，從連結啟動時會多問一次
 
 wf = {"WFWorkflowActions": A, "WFWorkflowClientVersion": "2700.0.4", "WFWorkflowMinimumClientVersion": 900,
       "WFWorkflowMinimumClientVersionString": "900", "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4251333119, "WFWorkflowIconGlyphNumber": 59867},  # 橘紅色、Wi-Fi
