@@ -130,7 +130,7 @@ for _ in range(3):
     with If(row, 100):
         add("密碼清單", shop)
         add("備用密碼", text(repl(row, r"^[0-9]+;[^;]*;[^;]*;[^;]*; *([0-9]+) *(.*)$", "$1;$2")))
-        add("門市位置", text(repl(row, r"^[0-9]+;[^;]*;[^;]*;[^;]*; *([0-9]+).*$", "$1"), ";", far, ";", repl(row, r"^[0-9]+;([^;]*);([^;]*);.*$", "$1,$2")))
+        add("門市位置", text(repl(row, r"^[0-9]+;([^;]*);([^;]*);([^;]*);.*$", "$3;$1,$2")))
     setv("距離清單", repl(var("距離清單"), ("(?m)^", low, ";.*$")))
 
 note("7. 顯示清單並複製，再問要不要看地圖")
@@ -140,11 +140,15 @@ with If(var("密碼清單"), 100) as c:
     act("setclipboard", WFInput=att(pw))
     spare = match(var("備用密碼"), "(?m)(?<=^", pw, ";)[0-9 ]+$")
     name = repl(pick, r"^[0-9]+｜| [^ ]+$")
-    with menu(["打開地圖", "不用"], "已複製密碼 ", pw, NL + "連不上再試：", spare, NL + "要在地圖上看「", name, "」的位置嗎？") as m:
-        m.case("打開地圖")
-        key = repl(pick, r"^([0-9]+)｜.* ([^ ]+)$", "$1;$2")   # 有幾家店密碼相同，要加距離才分得出來
-        pos = repl(match(var("門市位置"), "(?m)(?<=^", key, ";).*$"), r"\n[\s\S]*$")
-        setv("地圖位置", pos)
+    with menu(["Apple 地圖", "Google 地圖", "不用"], "已複製密碼 ", pw, NL + "連不上再試：", spare, NL + "要在地圖上看「", name, "」的位置嗎？") as m:
+        def locate():
+            key = repl(name, r"[\\^$.|?*+()\[\]{}]", ".")   # 用店名找，有幾家店密碼相同；括號等符號改成任意字元
+            setv("地圖位置", repl(match(var("門市位置"), "(?m)(?<=^", key, ";).*$"), r"\n[\s\S]*$"))
+        m.case("Apple 地圖")
+        locate()
+        m.case("Google 地圖")
+        locate()
+        setv("用 Google", text("1"))
         m.case("不用")
     c.other()
     alert("沒有找到門市", "請截圖這個畫面。" + NL + "位置：", lat, ", ", lng, NL + "附近門市數：", n, NL + "資料：", match(var("門市檔案"), "data2 [0-9]+"), NL + "距離：", var("距離清單"))
@@ -157,14 +161,21 @@ with If(offline, 101):   # 有連網時 offline 是空的，理由同第 1 步�
         fetch(False)
 
 with If(var("地圖位置"), 100):   # 要看地圖就到此為止，不在地圖上跳更新提示；下次不看地圖時再檢查新版
-    note("有 Apple 地圖編號就打開門市的卡片，沒有就在座標上放大頭釘")
     pos = var("地圖位置")
-    place = match(load(),   # 重讀檔案才拿得到剛更新的資料，來源也不變
-                  r'I[0-9A-F]+(?="\s*,\s*"lat"\s*:\s*', repl(pos, ",.*$"), r'\s*,\s*"lng"\s*:\s*', repl(pos, "^.*,"), r"\s*,)")
-    with If(place, 100) as c:
-        act("openurl", WFInput=tok("https://maps.apple.com/place?place-id=", place))
-        c.other()
-        act("openurl", WFInput=tok("https://maps.apple.com/place?coordinate=", pos, "&name=", act("urlencode", "URL Encoded Text", WFEncodeMode="Encode", WFInput=tok("路易莎 ", name))))
+    here = (r'"lat"\s*:\s*', repl(pos, ",.*$"), r'\s*,\s*"lng"\s*:\s*', repl(pos, "^.*,"), r"\s*,")
+    data = load()   # 重讀檔案才拿得到剛更新的資料，來源也不變
+    encode = lambda *p: act("urlencode", "URL Encoded Text", WFEncodeMode="Encode", WFInput=tok(*p))
+    with If(var("用 Google"), 100) as g:
+        note("Google 地圖：用店名加地址搜尋，沒裝 app 會用瀏覽器打開")
+        addr = repl(match(data, r'"address"\s*:\s*"[^"]*"(?=[^{}]*?', *here, ")"), r'^"address"\s*:\s*"|"$')
+        act("openurl", WFInput=tok("https://www.google.com/maps/search/?api=1&query=", encode("路易莎咖啡 ", name, ", ", addr)))
+        g.other()
+        note("Apple 地圖：有編號就打開門市的卡片，沒有就在座標上放大頭釘")
+        place = match(data, r'I[0-9A-F]+(?="\s*,\s*', *here, ")")
+        with If(place, 100) as c:
+            act("openurl", WFInput=tok("https://maps.apple.com/place?place-id=", place))
+            c.other()
+            act("openurl", WFInput=tok("https://maps.apple.com/place?coordinate=", pos, "&name=", encode("路易莎 ", name)))
     act("exit")
 
 with If(offline, 101):
