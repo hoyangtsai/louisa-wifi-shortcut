@@ -95,6 +95,19 @@ def run(la, lo, files, week="202652", net=RAW, ver=VERSION, ip="192.168.1.5", ch
         return last
     block(0, len(ACTS), 0)
     return log, steps[0]
+# 連線和存檔外層的條件只能是「不包含任何數值」或下載回來的內容，否則 iOS 會多問權限（見 build.py 第 1 步）
+def guards():
+    stack = []
+    for a in ACTS:
+        n, p = a["WFWorkflowActionIdentifier"].rsplit("is.workflow.actions.", 1)[-1], a["WFWorkflowActionParameters"]
+        if n == "conditional":
+            if p["WFControlFlowMode"] == 0: stack.append((p["WFCondition"], p.get("WFConditionalActionString")))
+            elif p["WFControlFlowMode"] == 1: stack[-1] = ("else",) + stack[-1]
+            else: stack.pop()
+        elif n == "documentpicker.save" or n == "downloadurl" and isinstance(p["WFURL"], str): yield n, list(stack)
+G = list(guards()); assert len(G) == 5 and all(c in ((101, None), (99, '"passwords"')) for _, g in G for c in g), G
+# 門市資料只能有一個來源（檔案），否則按過「永遠允許」，拷貝密碼還是會再問一次
+assert sum(a["WFWorkflowActionParameters"].get("WFVariableName") == "門市檔案" for a in ACTS) == 1
 S = json.loads(RAW)
 S = [x for x in S if x["lat"] > 20 and x["passwords"]]; print(len(S), "stores")
 dist = lambda x, a, b: math.hypot((x["lat"] - a) * 110800, (x["lng"] - b) * 101300)
@@ -103,7 +116,7 @@ log, _ = run("25.033", "121.5654", files); print("first:", [l if isinstance(l, s
 print("second:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files)[0]])
 print("next week:", [l if isinstance(l, str) else l[0] for l in run("25.033", "121.5654", files, "202653")[0]])
 for ip in ("", "127.0.0.1", "169.254.3.4"):   # 沒連網：照樣複製，不連線也不跳錯誤
-    off = run("25.033", "121.5654", files, "202702", None, ip=ip)[0]; assert [l[0] for l in off] == ["list", "copy", "menu", "notify"], off
+    off = run("25.033", "121.5654", files, "202702", None, ip=ip)[0]; assert [l[0] for l in off] == ["list", "copy", "menu"], off
 print("offline: no error")
 try: run("25.033", "121.5654", {}, net="404: Not Found")
 except Exit as e: print("bad download:", e.args[0])
@@ -143,7 +156,7 @@ def go(a, b, k, fs=files, **kw):
     raise AssertionError("did not stop after opening the map")
 kinds = set()
 def check_map(a, b, k):
-    log = go(a, b, k, week="202653"); assert [l[0] for l in log] == ["list", "copy", "menu", "notify", "open"], log
+    log = go(a, b, k, week="202653"); assert [l[0] for l in log] == ["list", "copy", "menu", "open"], log
     row = log[0][1][min(k, len(log[0][1]) - 1)]; u = urllib.parse.urlsplit(log[-1][1]); q = urllib.parse.parse_qs(u.query)
     assert u.netloc + u.path == "maps.apple.com/place" and " " not in log[-1][1]
     name = row.split("｜")[1].rsplit(" ", 1)[0]; assert "「" + name + "」" in log[2][1], log[2]
@@ -162,4 +175,5 @@ bare = {"LouisaWiFi/stores.txt": re.sub(r'\n  "place_id": "[^"]*",', "", files["
 up = go(25.026, 121.4194, 0, fs=bare, week="202653"); assert [l if isinstance(l, str) else l[0] for l in up][-3:] == ["download", "save", "open"] and "place-id=" in up[-1][1], up
 assert "coordinate=" in go(25.026, 121.4194, 0, fs=bare, week="202653", net=None, ip="")[-1][1]
 assert go(25.033, 121.5654, 0, week="202702", net=None, ip="")[-1][0] == "open"   # 沒連網也能開
+V = json.loads(VERSION); assert "/v%s/" % V["version"] in V["url"], "version.json 的 url 要換成新標籤"
 assert bad <= N * 0.02, "too many wrong results"; print("ALL OK")

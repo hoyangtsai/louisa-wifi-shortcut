@@ -18,7 +18,9 @@ jobs:
           python3 tests/simulate.py
       - name: Check that the tag matches version.json
         if: github.ref_type == 'tag'
-        run: test "$GITHUB_REF_NAME" = "v$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(python3 -c 'import json; print(json.load(open("version.json"))["version"])')"
+          python3 -c 'import json; print(json.load(open("version.json"))["url"])' | grep -qF "/$GITHUB_REF_NAME/"
       - name: Verify that the signed file matches the source
         if: github.ref_type == 'tag'
         run: python3 src/verify_signed.py dist/Louisa-WiFi.shortcut signed/Louisa-WiFi.shortcut
