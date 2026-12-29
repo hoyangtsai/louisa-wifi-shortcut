@@ -1,6 +1,6 @@
 {
-  "version": "1.1.6",
-  "build": 8,
-  "url": "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/v1.1.6/signed/Louisa-WiFi.shortcut",
-  "notes": "減少權限對話框，備用密碼改在選單裡顯示。"
+  "version": "1.1.7",
+  "build": 9,
+  "url": "https://raw.githubusercontent.com/hoyangtsai/louisa-wifi-shortcut/v1.1.7/signed/Louisa-WiFi.shortcut",
+  "notes": "看門市位置可以選 Apple 地圖或 Google 地圖。"
 }
