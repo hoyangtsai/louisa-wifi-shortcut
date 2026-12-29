@@ -157,7 +157,7 @@ with If(var("密碼清單"), 100) as c:
 offline = match(text("IP:", act("getipaddress", "Current IP Address", WFIPAddressSourceOption="Local", WFIPAddressTypeOption="IPv4")), r"^IP:(?![0-9]+[.][0-9.]+)|^IP:(?=127[.]|169[.]254[.])")
 with If(offline, 101):   # 有連網時 offline 是空的，理由同第 1 步。沒連網就安靜略過，下次再更新和檢查
     note("8. 有連網才做：每週一次更新本地資料")
-    with If(match(var("門市檔案"), "data2 ", WEEK, r'[\s\S]*?"place_id"'), 101):   # 1.1.4 以前存的檔案沒有 place_id，也要更新
+    with If(match(var("門市檔案"), "data2 ", WEEK, r'[\s\S]*?"google_id"'), 101):   # 1.1.6 以前存的檔案沒有 google_id，也要更新
         fetch(False)
 
 with If(var("地圖位置"), 100):   # 要看地圖就到此為止，不在地圖上跳更新提示；下次不看地圖時再檢查新版
@@ -166,9 +166,10 @@ with If(var("地圖位置"), 100):   # 要看地圖就到此為止，不在地�
     data = load()   # 重讀檔案才拿得到剛更新的資料，來源也不變
     encode = lambda *p: act("urlencode", "URL Encoded Text", WFEncodeMode="Encode", WFInput=tok(*p))
     with If(var("用 Google"), 100) as g:
-        note("Google 地圖：用店名加地址搜尋，沒裝 app 會用瀏覽器打開")
+        note("Google 地圖：有編號就直接釘選，沒有就用店名加地址搜尋；沒裝 app 會用瀏覽器打開")
         addr = repl(match(data, r'"address"\s*:\s*"[^"]*"(?=[^{}]*?', *here, ")"), r'^"address"\s*:\s*"|"$')
-        act("openurl", WFInput=tok("https://www.google.com/maps/search/?api=1&query=", encode("路易莎咖啡 ", name, ", ", addr)))
+        gid = repl(match(data, r'"google_id"\s*:\s*"[^"]*"(?=[^{}]*?', *here, ")"), r'^"google_id"\s*:\s*"([^"]*)"$', "&query_place_id=$1")
+        act("openurl", WFInput=tok("https://www.google.com/maps/search/?api=1&query=", encode("路易莎咖啡 ", name, ", ", addr), gid))
         g.other()
         note("Apple 地圖：有編號就打開門市的卡片，沒有就在座標上放大頭釘")
         place = match(data, r'I[0-9A-F]+(?="\s*,\s*', *here, ")")

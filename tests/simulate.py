@@ -159,7 +159,7 @@ def check_google(a, b, k):
     log = go(a, b, k, app="Google 地圖", week="202653"); assert [l[0] for l in log] == ["list", "copy", "menu", "open"], log
     row = log[0][1][min(k, len(log[0][1]) - 1)]; u = urllib.parse.urlsplit(log[-1][1]); q = urllib.parse.parse_qs(u.query)
     name = row.split("｜")[1].rsplit(" ", 1)[0]; y = next(y for y in S if y["name"] == name)
-    assert u.netloc + u.path == "www.google.com/maps/search/" and q == {"api": ["1"], "query": ["路易莎咖啡 %s, %s" % (name, y["address"])]} and " " not in log[-1][1], (row, q)
+    assert u.netloc + u.path == "www.google.com/maps/search/" and q == {"api": ["1"], "query": ["路易莎咖啡 %s, %s" % (name, y["address"])], **({"query_place_id": [y["google_id"]]} if "google_id" in y else {})} and " " not in log[-1][1], (row, q)
     return log
 def check_map(a, b, k):
     log = go(a, b, k, week="202653"); assert [l[0] for l in log] == ["list", "copy", "menu", "open"], log
@@ -180,7 +180,7 @@ for x in S:   # 每一家都點一次；相同位置附近的店也不能開錯
     check_map(x["lat"], x["lng"], k); check_google(x["lat"], x["lng"], k)
 check_map(25.026, 121.4194, 0); assert kinds == {True, False}; print("map ok:", g[-2:])
 assert [l if isinstance(l, str) else l[0] for l in go(25.033, 121.5654, 0, week="202701", ver=NEWER)][-3:] == ["download", "save", "open"]   # 仍會每週更新資料，但不跳新版提示
-bare = {"LouisaWiFi/stores.txt": re.sub(r'\n  "place_id": "[^"]*",', "", files["LouisaWiFi/stores.txt"])}   # 1.1.4 存的檔案，同一週也要更新，當次就能用
+bare = {"LouisaWiFi/stores.txt": re.sub(r'\n  "(?:place|google)_id": "[^"]*",', "", files["LouisaWiFi/stores.txt"])}   # 1.1.4 存的檔案，同一週也要更新，當次就能用
 up = go(25.026, 121.4194, 0, fs=bare, week="202653"); assert [l if isinstance(l, str) else l[0] for l in up][-3:] == ["download", "save", "open"] and "place-id=" in up[-1][1], up
 assert "coordinate=" in go(25.026, 121.4194, 0, fs=bare, week="202653", net=None, ip="")[-1][1]
 assert go(25.033, 121.5654, 0, week="202702", net=None, ip="")[-1][0] == "open"   # 沒連網也能開
