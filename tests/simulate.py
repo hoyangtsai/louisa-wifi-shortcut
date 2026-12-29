@@ -106,6 +106,8 @@ def guards():
             else: stack.pop()
         elif n == "documentpicker.save" or n == "downloadurl" and isinstance(p["WFURL"], str): yield n, list(stack)
 G = list(guards()); assert len(G) == 5 and all(c in ((101, None), (99, '"passwords"')) for _, g in G for c in g), G
+# 門市資料只能有一個來源（檔案），否則按過「永遠允許」，拷貝密碼還是會再問一次
+assert sum(a["WFWorkflowActionParameters"].get("WFVariableName") == "門市檔案" for a in ACTS) == 1
 S = json.loads(RAW)
 S = [x for x in S if x["lat"] > 20 and x["passwords"]]; print(len(S), "stores")
 dist = lambda x, a, b: math.hypot((x["lat"] - a) * 110800, (x["lng"] - b) * 101300)

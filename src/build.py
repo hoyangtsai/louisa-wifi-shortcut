@@ -59,7 +59,6 @@ def fetch(first):
         if first:
             with If(local, 101): act("file.createfolder", WFFilePath="LouisaWiFi")
         act("documentpicker.save", "Saved File", WFInput=att(new), WFAskWhereToSave=False, WFFileDestinationPath=FILE, WFSaveFileOverwrite=True)
-        setv("門市檔案", new)
         if first:
             c.other()
             alert("下載失敗", "拿不到門市資料，請確認網路後再執行一次。")
@@ -67,13 +66,15 @@ def fetch(first):
 
 note("路易莎 Wi-Fi " + VER["version"] + NL + "找最近的 3 家路易莎，點一家就複製 Wi-Fi 密碼，還能打開地圖看位置。" + NL + "資料存在 iCloud 雲碟的 Shortcuts/LouisaWiFi/stores.txt，刪掉它就會重新下載。")
 note("1. 讀本地資料；沒有就下載")
-f = act("documentpicker.open", "File", WFGetFilePath=FILE, WFFileErrorIfNotFound=False, WFShowFilePicker=False)
-local = act("detect.text", "Text", WFInput=att(f))
-setv("門市檔案", local)
+def load():
+    return act("detect.text", "Text", WFInput=att(act("documentpicker.open", "File", WFGetFilePath=FILE, WFFileErrorIfNotFound=False, WFShowFilePicker=False)))
+local = load()
 # 權限對話框：「如果」用到的內容會算進裡面的連線和存檔，iOS 就會多問要不要分享那些內容
 # 所以連線和存檔只放在「不包含任何數值」裡，條件是空的就沒有內容可問
 with If(match(text("F:", local), "^F:data2 "), 101):   # 沒有檔案，或舊版檔案沒有 data2，就重新下載
     fetch(True)
+# 剛下載的內容也要從檔案重讀。「永遠允許」會記住內容來源，第一次用網路的、第二次用檔案的，拷貝密碼就會多問一次
+setv("門市檔案", load())
 
 note("2. 整理成一行一家：緯度;經度;店名;密碼")
 r = repl(var("門市檔案"), r'[\[\s]*\{\s*"name"\s*:\s*"([^"]*)"[^{}]*?"lat"\s*:\s*([0-9.]+),\s*"lng"\s*:\s*([0-9.]+),\s*"passwords"\s*:\s*\[([^\]]*)\]\s*\},?', NL + "$2;$3;$1;$4@@")
@@ -158,7 +159,8 @@ with If(offline, 101):   # 有連網時 offline 是空的，理由同第 1 步�
 with If(var("地圖位置"), 100):   # 要看地圖就到此為止，不在地圖上跳更新提示；下次不看地圖時再檢查新版
     note("有 Apple 地圖編號就打開門市的卡片，沒有就在座標上放大頭釘")
     pos = var("地圖位置")
-    place = match(var("門市檔案"), r'I[0-9A-F]+(?="\s*,\s*"lat"\s*:\s*', repl(pos, ",.*$"), r'\s*,\s*"lng"\s*:\s*', repl(pos, "^.*,"), r"\s*,)")
+    place = match(load(),   # 重讀檔案才拿得到剛更新的資料，來源也不變
+                  r'I[0-9A-F]+(?="\s*,\s*"lat"\s*:\s*', repl(pos, ",.*$"), r'\s*,\s*"lng"\s*:\s*', repl(pos, "^.*,"), r"\s*,)")
     with If(place, 100) as c:
         act("openurl", WFInput=tok("https://maps.apple.com/place?place-id=", place))
         c.other()
