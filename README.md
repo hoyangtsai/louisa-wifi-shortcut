@@ -29,7 +29,7 @@
 
 `data/place_ids.json` 是門市名稱對應的 Apple 地圖編號，用來直接打開門市的卡片。沒有編號的門市會改用座標放大頭釘。門市搬遷時要更新或刪掉編號。
 
-`data/coord_fixes.json` 修正來源中偏西約 220 公尺的門市，格式是 `[來源的經度, 修正後的經度]`。來源的經度一改，這筆修正就不再套用。
+`data/coord_fixes.json` 修正來源中標錯位置的門市，多數是偏西約 220 公尺，格式是 `[[來源緯度, 經度], [修正後緯度, 經度]]`。來源的座標一改，這筆修正就不再套用。
 
 每週一會自動抓來源的最新資料再合併一次。不要直接修改 `data/stores.json`，會被覆蓋。
 
@@ -50,4 +50,4 @@
 
 ## 資料來源
 
-門市資料與電話推算規則來自 [madeyexz/louisa-wifi](https://github.com/madeyexz/louisa-wifi)，採 MIT 授權，授權條款在 `data/LICENSE-louisa-wifi`。補充的座標參考 Google 地圖。這個專案與路易莎咖啡無關。
+門市資料與電話推算規則來自 [madeyexz/louisa-wifi](https://github.com/madeyexz/louisa-wifi)，採 MIT 授權，授權條款在 `data/LICENSE-louisa-wifi`。補充和修正的座標參考 Google 地圖和 Apple 地圖。這個專案與路易莎咖啡無關。

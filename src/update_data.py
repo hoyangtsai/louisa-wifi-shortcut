@@ -2,7 +2,7 @@
 
 overrides 規則：lat/lng 只在來源缺座標時補上；passwords 一律以 overrides 為準。
 place_ids：門市名稱對應的 Apple 地圖編號，沒有的門市就不加 place_id。
-coord_fixes：[來源的錯誤經度, 修正後的經度]。這些門市的來源經度都固定偏西 0.002189 度。
+coord_fixes：[來源的錯誤座標, 修正後的座標]。多數是來源經度固定偏西 0.002189 度，少數是個別標錯。
 """
 import json, os, re, sys, urllib.request
 H = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,7 +14,7 @@ def merge(stores, over, places, fixes={}):
         o = over.get(s["name"], {}); seen.add(s["name"])
         if not s["lat"] and "lat" in o: s["lat"], s["lng"] = o["lat"], o["lng"]
         wrong, right = fixes.get(s["name"], (None, None))
-        if s["lng"] and s["lng"] == wrong: s["lng"] = right   # 來源改過座標就不套用
+        if wrong == [s["lat"], s["lng"]]: s["lat"], s["lng"] = right   # 來源改過座標就不套用
         # 帶區碼 0 的完整號碼排第一
         s["passwords"] = o.get("passwords") or sorted(s["passwords"], key=lambda p: p[0] != "0")
         if s["name"] in places:
