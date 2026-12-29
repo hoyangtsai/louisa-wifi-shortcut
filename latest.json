@@ -1,6 +1,6 @@
 {
-  "version": "1.1.4",
-  "build": 6,
+  "version": "1.1.5",
+  "build": 7,
   "url": "https://github.com/hoyangtsai/louisa-wifi-shortcut/releases/latest/download/Louisa-WiFi.shortcut",
-  "notes": "更新時直接下載並打開新版，不再跳到 Safari。"
+  "notes": "複製密碼後可以打開 Apple 地圖看門市，附近門市少時也更快列出。"
 }
