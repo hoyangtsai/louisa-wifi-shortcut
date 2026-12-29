@@ -2,6 +2,7 @@
 
 overrides 規則：lat/lng 只在來源缺座標時補上；passwords 一律以 overrides 為準。
 place_ids：門市名稱對應的 Apple 地圖編號，沒有的門市就不加 place_id。
+closed：已經歇業但來源還列著的門市，直接從清單拿掉。
 google_ids：門市名稱對應的 Google 地圖編號，沒有的門市就不加 google_id。
 coord_fixes：[來源的錯誤座標, 修正後的座標]。多數是來源經度固定偏西 0.002189 度，少數是個別標錯。
 """
@@ -38,6 +39,9 @@ def check(stores):
 if __name__ == "__main__":
     raw = open(sys.argv[1], "rb").read() if len(sys.argv) > 1 else urllib.request.urlopen(URL, timeout=30).read()
     stores = json.loads(raw); check(stores)
+    closed = json.load(open(H + "/data/closed.json"))
+    for n in set(closed) - {s["name"] for s in stores}: print("warning: closed store not in source:", n)
+    stores = [s for s in stores if s["name"] not in closed]
     stores = merge(stores, json.load(open(H + "/data/overrides.json")), json.load(open(H + "/data/place_ids.json")), json.load(open(H + "/data/coord_fixes.json")), json.load(open(H + "/data/google_ids.json"))); check(stores)
     with open(H + "/data/stores.json", "w") as f: f.write(json.dumps(stores, ensure_ascii=False, indent=1) + "\n")
     print(len(stores), "stores,", sum(bool(s["lat"] and s["passwords"]) for s in stores), "usable")
